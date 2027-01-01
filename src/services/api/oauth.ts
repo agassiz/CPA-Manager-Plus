@@ -9,9 +9,9 @@ export type OAuthProvider =
   | 'codex'
   | 'anthropic'
   | 'antigravity'
-  | 'gemini-cli'
   | 'kimi'
   | 'kiro'
+  | 'cursor'
   | 'copilot'
   | 'xai'
   | 'devin'
@@ -42,32 +42,19 @@ export interface OAuthCancelResponse {
   cancelled: boolean;
 }
 
-const WEBUI_SUPPORTED: OAuthProvider[] = [
-  'codex',
-  'anthropic',
-  'antigravity',
-  'gemini-cli',
-  'xai',
-  'devin',
-];
-const CALLBACK_PROVIDER_MAP: Partial<Record<OAuthProvider, string>> = {
-  'gemini-cli': 'gemini',
-};
+const WEBUI_SUPPORTED: OAuthProvider[] = ['codex', 'anthropic', 'antigravity', 'xai', 'devin'];
 // The v8 login endpoint names the Anthropic provider "claude".
 const LOGIN_PROVIDER_MAP: Partial<Record<OAuthProvider, string>> = {
   anthropic: 'claude',
 };
 
 export const oauthApi = {
-  startAuth: (provider: OAuthProvider, options?: { projectId?: string; method?: string }) => {
+  startAuth: (provider: OAuthProvider, options?: { method?: string }) => {
     const params: Record<string, string | boolean> = {
       provider: LOGIN_PROVIDER_MAP[provider] ?? provider,
     };
     if (WEBUI_SUPPORTED.includes(provider)) {
       params.is_webui = true;
-    }
-    if (provider === 'gemini-cli' && options?.projectId) {
-      params.project_id = options.projectId;
     }
     if (provider === 'kiro' && options?.method) {
       params.method = options.method;
@@ -85,11 +72,9 @@ export const oauthApi = {
       params: { state },
     }),
 
-  submitCallback: (provider: OAuthProvider, redirectUrl: string) => {
-    const callbackProvider = CALLBACK_PROVIDER_MAP[provider] ?? provider;
-    return apiClient.post<OAuthCallbackResponse>('/oauth/callback', {
-      provider: callbackProvider,
+  submitCallback: (provider: OAuthProvider, redirectUrl: string) =>
+    apiClient.post<OAuthCallbackResponse>('/oauth/callback', {
+      provider,
       redirect_url: redirectUrl,
-    });
-  },
+    }),
 };

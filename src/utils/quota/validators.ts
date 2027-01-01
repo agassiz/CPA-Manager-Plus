@@ -39,6 +39,10 @@ export function isCopilotFile(file: AuthFileItem): boolean {
   return resolveAuthProvider(file) === 'copilot';
 }
 
+export function isCursorFile(file: AuthFileItem): boolean {
+  return resolveAuthProvider(file) === 'cursor';
+}
+
 export function isCodexFile(file: AuthFileItem): boolean {
   return resolveAuthProvider(file) === 'codex';
 }

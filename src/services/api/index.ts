@@ -19,6 +19,7 @@ export * from './codexQuota';
 export * from './codexTurnStateMonitor';
 export * from './clineQuota';
 export * from './copilotQuota';
+export * from './cursorQuota';
 export * from './devinQuota';
 export * from './metaQuota';
 export * from './plugins';

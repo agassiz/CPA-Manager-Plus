@@ -144,21 +144,6 @@
   gap: $spacing-sm;
 }
 
-.geminiProjectField {
-  :global(.form-group) {
-    margin-top: 0;
-    margin-bottom: 0;
-    gap: $spacing-sm;
-  }
-
-  :global(.input:disabled) {
-    background-color: var(--surface-subtle);
-    border-color: var(--border-subtle);
-    color: var(--text-tertiary);
-    cursor: not-allowed;
-  }
-}
-
 .formItem {
   display: flex;
   flex-direction: column;

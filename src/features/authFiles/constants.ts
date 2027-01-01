@@ -5,6 +5,7 @@ import iconClineDark from '@/assets/icons/cline-dark.svg';
 import iconClineLight from '@/assets/icons/cline-light.svg';
 import iconCodex from '@/assets/icons/codex.svg';
 import iconCopilot from '@/assets/icons/copilot.svg';
+import iconCursor from '@/assets/icons/cursor.svg';
 import iconDevin from '@/assets/icons/devin.svg';
 import iconDevinDark from '@/assets/icons/devin-dark.svg';
 import iconGemini from '@/assets/icons/gemini.svg';
@@ -37,6 +38,7 @@ export type QuotaProviderType =
   | 'cline'
   | 'codex'
   | 'copilot'
+  | 'cursor'
   | 'devin'
   | 'gemini-cli'
   | 'kiro'
@@ -50,6 +52,7 @@ export const QUOTA_PROVIDER_TYPES = new Set<QuotaProviderType>([
   'cline',
   'codex',
   'copilot',
+  'cursor',
   'devin',
   'gemini-cli',
   'kiro',
@@ -125,6 +128,11 @@ export const TYPE_COLORS: Record<string, TypeColorSet> = {
     light: { bg: '#dafbe1', text: '#1a7f37' },
     dark: { bg: '#12402a', text: '#7ee2a8' },
   },
+  // Cursor logo: monochrome cube; a warm stone tone keeps it apart from the graphite providers
+  cursor: {
+    light: { bg: '#f1ede2', text: '#5f5436' },
+    dark: { bg: '#3b3524', text: '#ddd2b0' },
+  },
   // Antigravity logo: 多色（主色 #3789F9 蓝 + #53A89A 青绿），用青色区分
   antigravity: {
     light: { bg: '#e0f7fa', text: '#006064' },
@@ -162,6 +170,7 @@ export const AUTH_FILE_ICONS: Record<string, AuthFileIconAsset> = {
   cline: { light: iconClineLight, dark: iconClineDark },
   codex: iconCodex,
   copilot: iconCopilot,
+  cursor: iconCursor,
   devin: { light: iconDevin, dark: iconDevinDark },
   gemini: iconGemini,
   'gemini-cli': iconGemini,

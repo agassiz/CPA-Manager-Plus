@@ -247,7 +247,10 @@ export function AuthFileCard(props: AuthFileCardProps) {
                 ? styles.kimiCard
                 : quotaType === 'meta'
                   ? styles.geminiCliCard
-                  : quotaType === 'devin' || quotaType === 'cline' || quotaType === 'copilot'
+                  : quotaType === 'devin' ||
+                      quotaType === 'cline' ||
+                      quotaType === 'copilot' ||
+                      quotaType === 'cursor'
                     ? styles.xaiCard
                     : quotaType === 'xai'
                       ? styles.xaiCard

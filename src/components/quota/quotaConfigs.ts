@@ -19,6 +19,8 @@ import type {
   CodexQuotaWindow,
   CopilotQuotaData,
   CopilotQuotaState,
+  CursorQuotaData,
+  CursorQuotaState,
   DevinQuotaData,
   DevinQuotaState,
   GeminiCliQuotaBucketState,
@@ -33,6 +35,7 @@ import type {
 } from '@/types';
 import { useQuotaStore } from '@/stores';
 import { formatClineCredits } from '@/services/api/clineQuota';
+import { buildCursorQuotaRows } from '@/services/api/cursorQuota';
 import {
   normalizePlanType,
   type AntigravityQuotaData,
@@ -46,6 +49,7 @@ import {
   fetchClineQuota,
   fetchCodexQuota,
   fetchCopilotQuota,
+  fetchCursorQuota,
   fetchDevinQuota,
   fetchGeminiCliCodeAssist,
   fetchGeminiCliQuotaBuckets,
@@ -58,6 +62,7 @@ import {
   isClineFile,
   isCodexFile,
   isCopilotFile,
+  isCursorFile,
   isDevinFile,
   isDisabledAuthFile,
   isGeminiCliFile,
@@ -79,6 +84,7 @@ type QuotaType =
   | 'cline'
   | 'codex'
   | 'copilot'
+  | 'cursor'
   | 'devin'
   | 'gemini-cli'
   | 'kiro'
@@ -106,6 +112,7 @@ export interface QuotaStore {
   clineQuota: Record<string, ClineQuotaState>;
   codexQuota: Record<string, CodexQuotaState>;
   copilotQuota: Record<string, CopilotQuotaState>;
+  cursorQuota: Record<string, CursorQuotaState>;
   devinQuota: Record<string, DevinQuotaState>;
   geminiCliQuota: Record<string, GeminiCliQuotaState>;
   kiroQuota: Record<string, KiroQuotaState>;
@@ -117,6 +124,7 @@ export interface QuotaStore {
   setClineQuota: (updater: QuotaUpdater<Record<string, ClineQuotaState>>) => void;
   setCodexQuota: (updater: QuotaUpdater<Record<string, CodexQuotaState>>) => void;
   setCopilotQuota: (updater: QuotaUpdater<Record<string, CopilotQuotaState>>) => void;
+  setCursorQuota: (updater: QuotaUpdater<Record<string, CursorQuotaState>>) => void;
   setDevinQuota: (updater: QuotaUpdater<Record<string, DevinQuotaState>>) => void;
   setGeminiCliQuota: (updater: QuotaUpdater<Record<string, GeminiCliQuotaState>>) => void;
   setKiroQuota: (updater: QuotaUpdater<Record<string, KiroQuotaState>>) => void;
@@ -930,6 +938,91 @@ export const COPILOT_CONFIG: QuotaConfig<CopilotQuotaState, CopilotQuotaData> = 
   controlClassName: styles.kimiControl,
   gridClassName: styles.kimiGrid,
   renderQuotaItems: renderCopilotItems,
+};
+
+const renderCursorItems = (
+  quota: CursorQuotaState,
+  t: TFunction,
+  helpers: QuotaRenderHelpers
+): ReactNode => {
+  const { styles: styleMap, QuotaProgressBar } = helpers;
+  const { createElement: h, Fragment } = React;
+  const data = quota.data;
+  if (!data) {
+    return h('div', { className: styleMap.quotaMessage }, t('cursor_quota.empty_data'));
+  }
+
+  const nodes: ReactNode[] = [];
+  if (data.planName) {
+    nodes.push(
+      h(
+        'div',
+        { key: 'plan', className: styleMap.codexPlan },
+        h('span', { className: styleMap.codexPlanLabel }, t('cursor_quota.plan')),
+        h('span', { className: styleMap.codexPlanValue }, data.planName)
+      )
+    );
+  }
+  nodes.push(
+    ...buildCursorQuotaRows(data).map((row) =>
+      h(
+        'div',
+        { key: row.id, className: styleMap.quotaRow },
+        h(
+          'div',
+          { className: styleMap.quotaRowHeader },
+          h('span', { className: styleMap.quotaModel }, t(`cursor_quota.${row.id}`)),
+          h(
+            'div',
+            { className: styleMap.quotaMeta },
+            row.remainingPercent === null
+              ? null
+              : h(
+                  'span',
+                  { className: styleMap.quotaPercent },
+                  t('cursor_quota.remaining', { percent: row.remainingPercent })
+                ),
+            row.amount ? h('span', { className: styleMap.quotaAmount }, row.amount) : null,
+            !row.amount && data.resetAtMs
+              ? h('span', { className: styleMap.quotaReset }, formatQuotaTimestamp(data.resetAtMs))
+              : null
+          )
+        ),
+        row.remainingPercent === null
+          ? null
+          : h(QuotaProgressBar, {
+              percent: row.remainingPercent,
+              highThreshold: QUOTA_PROGRESS_HIGH_THRESHOLD,
+              mediumThreshold: QUOTA_PROGRESS_MEDIUM_THRESHOLD,
+            })
+      )
+    )
+  );
+  return h(Fragment, null, ...nodes);
+};
+
+export const CURSOR_CONFIG: QuotaConfig<CursorQuotaState, CursorQuotaData> = {
+  type: 'cursor',
+  i18nPrefix: 'cursor_quota',
+  cardIdleMessageKey: 'quota_management.card_idle_hint',
+  filterFn: (file) => isCursorFile(file) && !isDisabledAuthFile(file),
+  fetchQuota: fetchCursorQuota,
+  storeSelector: (state) => state.cursorQuota,
+  storeSetter: 'setCursorQuota',
+  buildLoadingState: () => ({ status: 'loading' }),
+  buildSuccessState: (data) => ({ status: 'success', data }),
+  buildErrorState: (message, status, upstreamError) => ({
+    status: 'error',
+    error: message,
+    errorStatus: status,
+    upstreamError,
+  }),
+  cardClassName: styles.kimiCard,
+  controlsClassName: styles.kimiControls,
+  controlClassName: styles.kimiControl,
+  gridClassName: styles.kimiGrid,
+  getSearchText: (_file, quota) => [quota?.data?.planName],
+  renderQuotaItems: renderCursorItems,
 };
 
 const renderMetaItems = (

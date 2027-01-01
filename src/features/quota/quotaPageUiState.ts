@@ -6,6 +6,7 @@ export type QuotaSectionType =
   | 'cline'
   | 'codex'
   | 'copilot'
+  | 'cursor'
   | 'devin'
   | 'gemini-cli'
   | 'kiro'
@@ -31,6 +32,7 @@ const QUOTA_SECTION_TYPE_SET = new Set<QuotaSectionType>([
   'cline',
   'codex',
   'copilot',
+  'cursor',
   'devin',
   'gemini-cli',
   'kiro',

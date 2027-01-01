@@ -49,6 +49,10 @@ export const TYPE_COLORS: Record<string, TypeColorSet> = {
     light: { bg: '#dafbe1', text: '#1a7f37' },
     dark: { bg: '#12402a', text: '#7ee2a8' },
   },
+  cursor: {
+    light: { bg: '#f1ede2', text: '#5f5436' },
+    dark: { bg: '#3b3524', text: '#ddd2b0' },
+  },
   xai: {
     light: { bg: '#f3f4f6', text: '#111827', border: '1px solid #d1d5db' },
     dark: { bg: '#111827', text: '#f9fafb', border: '1px solid #374151' },
@@ -218,6 +222,18 @@ export const COPILOT_USER_URL = 'https://api.github.com/copilot_internal/user';
 export const COPILOT_REQUEST_HEADERS = {
   'User-Agent': 'copilot/1.0.114',
   Accept: 'application/json',
+};
+
+// Cursor dashboard RPCs, the ones the Cursor client reads its Plan & Usage page from. They are not
+// a public API and take the access token of the same login the requests use.
+export const CURSOR_USAGE_URL =
+  'https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage';
+export const CURSOR_PLAN_URL = 'https://api2.cursor.sh/aiserver.v1.DashboardService/GetPlanInfo';
+
+export const CURSOR_REQUEST_HEADERS = {
+  Authorization: 'Bearer $TOKEN$',
+  'Content-Type': 'application/json',
+  'Connect-Protocol-Version': '1',
 };
 
 // Kiro (AWS CodeWhisperer) API configuration

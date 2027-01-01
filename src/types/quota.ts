@@ -342,6 +342,34 @@ export interface CopilotQuotaState {
   upstreamError?: boolean;
 }
 
+export interface CursorQuotaWindow {
+  id: 'total' | 'cursor_models' | 'other_models';
+  usedPercent: number;
+}
+
+/** Usage billed beyond the plan, in US cents. */
+export interface CursorOnDemandUsage {
+  usedCents: number;
+  /** Null when no spend limit is set. */
+  limitCents: number | null;
+}
+
+/** Cursor plan usage of the current billing period. */
+export interface CursorQuotaData {
+  planName: string | null;
+  windows: CursorQuotaWindow[];
+  onDemand: CursorOnDemandUsage | null;
+  resetAtMs: number | null;
+}
+
+export interface CursorQuotaState {
+  status: 'idle' | 'loading' | 'success' | 'error';
+  data?: CursorQuotaData;
+  error?: string;
+  errorStatus?: number;
+  upstreamError?: boolean;
+}
+
 export interface MetaQuotaWindow {
   id: 'window' | 'weekly';
   usedPercent: number | null;

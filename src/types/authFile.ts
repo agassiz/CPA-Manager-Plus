@@ -21,6 +21,7 @@ export type AuthFileType =
   | 'xai'
   | 'kiro'
   | 'copilot'
+  | 'cursor'
   | 'iflow'
   | 'vertex'
   | 'empty'

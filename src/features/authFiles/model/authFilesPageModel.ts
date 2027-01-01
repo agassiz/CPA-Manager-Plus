@@ -7,6 +7,7 @@ import type {
   CodexQuotaState,
   CodexQuotaWindow,
   CopilotQuotaState,
+  CursorQuotaState,
   DevinQuotaState,
   GeminiCliQuotaState,
   KimiQuotaState,
@@ -16,6 +17,7 @@ import type {
   XaiQuotaState,
 } from '@/types';
 import { formatClineCredits } from '@/services/api/clineQuota';
+import { buildCursorQuotaRows } from '@/services/api/cursorQuota';
 import {
   formatKimiResetHint,
   formatQuotaResetTime,
@@ -340,6 +342,22 @@ export const buildAuthFileTableQuotaItems = (
       clampRemainingPercent(data.percentRemaining),
       `${data.remaining} / ${data.entitlement}`
     );
+    return items;
+  }
+
+  if (quotaType === 'cursor') {
+    const data = (quota as CursorQuotaState).data;
+    if (!data) return [];
+    pushMeta(items, 'plan', t('cursor_quota.plan'), data.planName);
+    for (const row of buildCursorQuotaRows(data)) {
+      const label = t(`cursor_quota.${row.id}`);
+      if (row.remainingPercent === null) {
+        pushMeta(items, row.id, label, row.amount);
+      } else {
+        const detail = row.amount ?? (data.resetAtMs ? formatTimestampMs(data.resetAtMs) : null);
+        pushProgress(items, row.id, label, row.remainingPercent, detail);
+      }
+    }
     return items;
   }
 
@@ -693,6 +711,18 @@ export const getAuthFileTableQuotaItems = (
         detailLabel: `${data.remaining} / ${data.entitlement}`,
       },
     ];
+  }
+
+  if (quotaType === 'cursor') {
+    const data = (quota as CursorQuotaState | undefined)?.data;
+    if (!data) return [];
+    return buildCursorQuotaRows(data).map((row) => ({
+      id: row.id,
+      label: t(`cursor_quota.${row.id}`),
+      percent: row.remainingPercent,
+      resetLabel: formatTimestampMs(data.resetAtMs),
+      detailLabel: row.amount ?? '',
+    }));
   }
 
   if (quotaType === 'cline') {

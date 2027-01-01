@@ -11,6 +11,7 @@ import type {
   CodexQuotaWindow,
   CodexUsagePayload,
   CopilotQuotaData,
+  CursorQuotaData,
   GeminiCliCodeAssistPayload,
   GeminiCliCredits,
   GeminiCliParsedBucket,
@@ -30,6 +31,7 @@ import { apiCallApi, getApiCallErrorMessage } from '@/services/api/apiCall';
 import { authFilesApi } from '@/services/api/authFiles';
 import { readClineBalance, readClineUserId } from '@/services/api/clineQuota';
 import { parseCopilotQuota } from '@/services/api/copilotQuota';
+import { parseCursorPlanName, parseCursorUsage } from '@/services/api/cursorQuota';
 import { hasDevinQuotaObservation, readDevinQuotaResponse } from '@/services/api/devinQuota';
 import { parseMetaQuotaPayload } from '@/services/api/metaQuota';
 import {
@@ -50,6 +52,9 @@ import {
   CODEX_USAGE_URL,
   COPILOT_REQUEST_HEADERS,
   COPILOT_USER_URL,
+  CURSOR_PLAN_URL,
+  CURSOR_REQUEST_HEADERS,
+  CURSOR_USAGE_URL,
   GEMINI_CLI_CODE_ASSIST_URL,
   GEMINI_CLI_QUOTA_URL,
   GEMINI_CLI_REQUEST_HEADERS,
@@ -1302,6 +1307,37 @@ export const fetchCopilotQuota = async (
     // Download, transport and parse errors may carry credentials or raw account data.
   }
   throw unavailable();
+};
+
+export const fetchCursorQuota = async (
+  file: AuthFileItem,
+  t: TFunction
+): Promise<CursorQuotaData> => {
+  const authIndex = normalizeAuthIndex(file.authIndex ?? file.auth_index);
+  if (!authIndex) throw new Error(t('cursor_quota.missing_auth_index'));
+
+  const request = (url: string) =>
+    apiCallApi.request({
+      authIndex,
+      method: 'POST',
+      url,
+      header: { ...CURSOR_REQUEST_HEADERS },
+      data: '{}',
+    });
+  const [usage, planName] = await Promise.all([
+    request(CURSOR_USAGE_URL),
+    // The plan name is only a label, so the usage is shown without it when this request fails.
+    request(CURSOR_PLAN_URL).then(
+      (result) => parseCursorPlanName(result.body),
+      () => null
+    ),
+  ]);
+  if (usage.statusCode < 200 || usage.statusCode >= 300) {
+    throw createStatusError(getApiCallErrorMessage(usage), usage.statusCode, { upstream: true });
+  }
+  const data = parseCursorUsage(usage.body);
+  if (!data) throw new Error(t('cursor_quota.empty_data'));
+  return { planName, ...data };
 };
 
 export const fetchMetaQuota = async (file: AuthFileItem, t: TFunction): Promise<MetaQuotaData> => {

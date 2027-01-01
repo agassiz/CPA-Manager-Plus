@@ -11,6 +11,7 @@ import type {
   ClineQuotaState,
   CodexQuotaState,
   CopilotQuotaState,
+  CursorQuotaState,
   DevinQuotaState,
   GeminiCliQuotaState,
   KiroQuotaState,
@@ -28,6 +29,7 @@ interface QuotaStoreState {
   clineQuota: Record<string, ClineQuotaState>;
   codexQuota: Record<string, CodexQuotaState>;
   copilotQuota: Record<string, CopilotQuotaState>;
+  cursorQuota: Record<string, CursorQuotaState>;
   devinQuota: Record<string, DevinQuotaState>;
   geminiCliQuota: Record<string, GeminiCliQuotaState>;
   kiroQuota: Record<string, KiroQuotaState>;
@@ -39,6 +41,7 @@ interface QuotaStoreState {
   setClineQuota: (updater: QuotaUpdater<Record<string, ClineQuotaState>>) => void;
   setCodexQuota: (updater: QuotaUpdater<Record<string, CodexQuotaState>>) => void;
   setCopilotQuota: (updater: QuotaUpdater<Record<string, CopilotQuotaState>>) => void;
+  setCursorQuota: (updater: QuotaUpdater<Record<string, CursorQuotaState>>) => void;
   setDevinQuota: (updater: QuotaUpdater<Record<string, DevinQuotaState>>) => void;
   setGeminiCliQuota: (updater: QuotaUpdater<Record<string, GeminiCliQuotaState>>) => void;
   setKiroQuota: (updater: QuotaUpdater<Record<string, KiroQuotaState>>) => void;
@@ -62,6 +65,7 @@ const emptyQuotaState = {
   clineQuota: {},
   codexQuota: {},
   copilotQuota: {},
+  cursorQuota: {},
   devinQuota: {},
   geminiCliQuota: {},
   kiroQuota: {},
@@ -100,6 +104,8 @@ export const useQuotaStore = create<QuotaStoreState>()(
         set((state) => ({ codexQuota: resolveUpdater(updater, state.codexQuota) })),
       setCopilotQuota: (updater) =>
         set((state) => ({ copilotQuota: resolveUpdater(updater, state.copilotQuota) })),
+      setCursorQuota: (updater) =>
+        set((state) => ({ cursorQuota: resolveUpdater(updater, state.cursorQuota) })),
       setDevinQuota: (updater) =>
         set((state) => ({ devinQuota: resolveUpdater(updater, state.devinQuota) })),
       setGeminiCliQuota: (updater) =>
@@ -146,6 +152,7 @@ export const useQuotaStore = create<QuotaStoreState>()(
         clineQuota: persistSuccessfulQuota(state.clineQuota),
         codexQuota: persistSuccessfulQuota(state.codexQuota),
         copilotQuota: persistSuccessfulQuota(state.copilotQuota),
+        cursorQuota: persistSuccessfulQuota(state.cursorQuota),
         devinQuota: persistSuccessfulQuota(state.devinQuota),
         geminiCliQuota: persistSuccessfulQuota(state.geminiCliQuota),
         kiroQuota: persistSuccessfulQuota(state.kiroQuota),

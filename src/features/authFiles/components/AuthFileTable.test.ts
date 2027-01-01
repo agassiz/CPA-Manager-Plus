@@ -266,6 +266,29 @@ describe('buildAuthFileTableQuotaItems', () => {
     ]);
   });
 
+  it('cursor 展示套餐、剩余百分比与额外用量', () => {
+    const quota = {
+      status: 'success',
+      data: {
+        planName: 'Pro',
+        windows: [{ id: 'total', usedPercent: 25 }],
+        onDemand: { usedCents: 250, limitCents: null },
+        resetAtMs: null,
+      },
+    };
+
+    expect(buildAuthFileTableQuotaItems('cursor', quota, t)).toEqual([
+      expect.objectContaining({ id: 'plan', detail: 'Pro', kind: 'meta' }),
+      expect.objectContaining({
+        id: 'total',
+        remainingPercent: 75,
+        detail: null,
+        kind: 'progress',
+      }),
+      expect.objectContaining({ id: 'on_demand', detail: '$2.50', kind: 'meta' }),
+    ]);
+  });
+
   it('kiro 展示订阅与基础额度', () => {
     const quota: KiroQuotaState = {
       status: 'success',
