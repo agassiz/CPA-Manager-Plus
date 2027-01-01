@@ -179,6 +179,7 @@ describe('buildAuthFileTableQuotaItems', () => {
           models: ['a', 'b'],
           remainingFraction: 0.42,
           resetTime: '2026-08-01T00:00:00Z',
+          windows: [],
         },
       ],
       creditBalance: 12,
@@ -332,6 +333,7 @@ describe('兼容列表额度项', () => {
           models: ['claude-sonnet-4-5'],
           remainingFraction: 0.82,
           resetTime: '2026-07-29T07:52:00.000Z',
+          windows: [],
         },
         {
           id: 'gemini',
@@ -339,6 +341,7 @@ describe('兼容列表额度项', () => {
           models: ['gemini-2.5-pro'],
           remainingFraction: 1,
           resetTime: '2026-07-29T07:52:00.000Z',
+          windows: [],
         },
       ],
     };

@@ -3,7 +3,6 @@
  */
 
 import type {
-  AntigravityQuotaGroupDefinition,
   GeminiCliQuotaGroupDefinition,
   TypeColorSet,
 } from '@/types';
@@ -86,10 +85,6 @@ export const ANTIGRAVITY_QUOTA_SUMMARY_URLS = [
   'https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary',
 ];
 
-// Project the native client sends with the usage summary request. The groups the summary lists
-// depend on the client User-Agent, which the server replaces with the native one for these calls.
-export const ANTIGRAVITY_QUOTA_SUMMARY_PROJECT = 'aicode-consumers';
-
 export const ANTIGRAVITY_CODE_ASSIST_URLS = [
   'https://daily-cloudcode-pa.googleapis.com/v1internal:loadCodeAssist',
   'https://daily-cloudcode-pa.sandbox.googleapis.com/v1internal:loadCodeAssist',
@@ -102,63 +97,6 @@ export const ANTIGRAVITY_REQUEST_HEADERS = {
   'User-Agent': 'antigravity/1.23.2 darwin/arm64 google-api-nodejs-client/10.3.0',
   'X-Goog-Api-Client': 'gl-node/22.21.1',
 };
-
-export const ANTIGRAVITY_QUOTA_GROUPS: AntigravityQuotaGroupDefinition[] = [
-  {
-    id: 'claude-gpt',
-    label: 'Claude/GPT',
-    identifiers: ['claude-sonnet-4-6', 'claude-opus-4-6-thinking', 'gpt-oss-120b-medium'],
-  },
-  {
-    id: 'gemini-3-pro',
-    label: 'Gemini 3 Pro',
-    identifiers: ['gemini-3-pro-high', 'gemini-3-pro-low'],
-  },
-  {
-    id: 'gemini-3-1-pro-series',
-    label: 'Gemini 3.1 Pro Series',
-    identifiers: ['gemini-3.1-pro-high', 'gemini-3.1-pro-low'],
-  },
-  {
-    id: 'gemini-4',
-    label: 'Gemini 4',
-    identifiers: [
-      'gemini-4-argon-high',
-      'gemini-4-argon-medium',
-      'gemini-4-argon-low',
-      'gemini-4-carbon',
-      'gemini-4-carbon-high',
-      'gemini-4-hydrogen-xhigh',
-      'gemini-4-neon-xhigh',
-    ],
-  },
-  {
-    id: 'gemini-2-5-flash',
-    label: 'Gemini 2.5 Flash',
-    identifiers: ['gemini-2.5-flash', 'gemini-2.5-flash-thinking'],
-  },
-  {
-    id: 'gemini-2-5-flash-lite',
-    label: 'Gemini 2.5 Flash Lite',
-    identifiers: ['gemini-2.5-flash-lite'],
-  },
-  {
-    id: 'gemini-2-5-cu',
-    label: 'Gemini 2.5 CU',
-    identifiers: ['rev19-uic3-1p'],
-  },
-  {
-    id: 'gemini-3-flash',
-    label: 'Gemini 3 Flash',
-    identifiers: ['gemini-3-flash'],
-  },
-  {
-    id: 'gemini-image',
-    label: 'gemini-3.1-flash-image',
-    identifiers: ['gemini-3.1-flash-image'],
-    labelFromModel: true,
-  },
-];
 
 // Gemini CLI API configuration
 export const GEMINI_CLI_QUOTA_URL =

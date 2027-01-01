@@ -77,6 +77,14 @@ const persistSuccessfulQuota = <T extends { status: string }>(items: Record<stri
     )
   ) as Record<string, T>;
 
+// Older builds cached per-model Antigravity groups, which have no limit windows.
+export const dropLegacyAntigravityQuota = (
+  items: Record<string, AntigravityQuotaState>
+): Record<string, AntigravityQuotaState> =>
+  Object.fromEntries(
+    Object.entries(items).filter(([, item]) => item.groups.every((group) => group.windows?.length))
+  );
+
 export const useQuotaStore = create<QuotaStoreState>()(
   persist(
     (set) => ({
@@ -127,6 +135,10 @@ export const useQuotaStore = create<QuotaStoreState>()(
         },
         removeItem: (name) => obfuscatedStorage.removeItem(name),
       })),
+      merge: (persisted, current) => {
+        const merged = { ...current, ...(persisted as Partial<QuotaStoreState> | undefined) };
+        return { ...merged, antigravityQuota: dropLegacyAntigravityQuota(merged.antigravityQuota) };
+      },
       partialize: (state) => ({
         cacheScope: state.cacheScope,
         antigravityQuota: persistSuccessfulQuota(state.antigravityQuota),

@@ -37,6 +37,7 @@ import {
   getAuthFilePlanLabel,
   type AuthFileCodexStatusBadge,
   type AuthFileCodexStatusSummary,
+  getAuthFileProblemStatusCode,
 } from '@/features/authFiles/model/authFilesPageModel';
 import {
   getAuthFileStatusMessage,
@@ -162,12 +163,11 @@ export function AuthFileTable({
               statusBarDataFromRecentRequests(
                 normalizeRecentRequestBuckets(file.recent_requests ?? file.recentRequests)
               );
-            const errorCode =
-              file.errorStatus ?? file['error_status'] ?? file.statusCode ?? file['status_code'];
+            const errorCode = getAuthFileProblemStatusCode(file);
             const errorMessage =
               typeof file.error === 'string' ? file.error.trim() : String(file.error ?? '').trim();
             const errorRecord = [
-              errorCode !== undefined && errorCode !== null ? String(errorCode) : '',
+              errorCode !== null ? String(errorCode) : '',
               errorMessage,
               rawStatusMessage,
             ]

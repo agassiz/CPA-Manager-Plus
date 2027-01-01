@@ -17,19 +17,17 @@ import {
 } from '@/components/quota';
 import { useNotificationStore, useQuotaStore } from '@/stores';
 import type {
-  AntigravityQuotaGroup,
-  AntigravityQuotaState,
   AuthFileItem,
   CodexQuotaState,
   KiroQuotaState,
 } from '@/types';
-import { parseTimestampMs } from '@/utils/timestamp';
 import {
   buildCodexQuotaWindows,
   getStatusFromError,
   isUpstreamStatusError,
   parseCodexUsagePayload,
-  parseStoredAntigravityQuotaSummaryGroups,
+  buildEmbeddedAntigravityQuota,
+  selectEffectiveQuota,
   preserveQuotaSortMetadata,
 } from '@/utils/quota';
 import { authFilesApi } from '@/services/api/authFiles';
@@ -66,6 +64,8 @@ const getQuotaConfig = (type: QuotaProviderType) => {
 
 export const getQuotaI18nPrefix = (type: QuotaProviderType): string =>
   getQuotaConfig(type).i18nPrefix;
+
+export { buildEmbeddedAntigravityQuota, selectEffectiveQuota };
 
 export const preserveCodexPlanType = (
   quotaType: QuotaProviderType,
@@ -130,51 +130,6 @@ const normalizeNumberValue = (value: unknown): number | null => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
-// Quota groups the server stored from its own fetchAvailableModels probe (startup or requests).
-const parseEmbeddedAntigravityQuotaGroups = (value: unknown): AntigravityQuotaGroup[] => {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((item): AntigravityQuotaGroup[] => {
-    if (!item || typeof item !== 'object' || Array.isArray(item)) return [];
-    const record = item as Record<string, unknown>;
-    const id = typeof record.id === 'string' ? record.id.trim() : '';
-    const label = typeof record.label === 'string' ? record.label.trim() : '';
-    const remainingFraction = normalizeNumberValue(record.remainingFraction);
-    if (!id || !label || remainingFraction === null) return [];
-    const models = Array.isArray(record.models)
-      ? record.models.filter((model): model is string => typeof model === 'string')
-      : [];
-    const resetTime = typeof record.resetTime === 'string' ? record.resetTime : undefined;
-    return [{ id, label, models, remainingFraction, ...(resetTime ? { resetTime } : {}) }];
-  });
-};
-
-export const buildEmbeddedAntigravityQuota = (
-  file: AuthFileItem
-): AntigravityQuotaState | undefined => {
-  const creditBalance = normalizeNumberValue(file.credit_balance ?? file.creditBalance);
-  // The usage summary (weekly and 5-hour limits) is what the native client shows; the
-  // per-model groups are the fallback when the server has no summary yet.
-  const summaryGroups = parseStoredAntigravityQuotaSummaryGroups(file.antigravity_quota_summary);
-  const groups =
-    summaryGroups.length > 0
-      ? summaryGroups
-      : parseEmbeddedAntigravityQuotaGroups(file.antigravity_quota_groups);
-  if (creditBalance === null && groups.length === 0) return undefined;
-  const tierId =
-    typeof file.subscription_tier === 'string' && file.subscription_tier.trim()
-      ? file.subscription_tier.trim()
-      : null;
-  // Only server snapshots with quota groups may replace an older browser cache.
-  const updatedAtMs = groups.length > 0 ? parseTimestampMs(file.updated_at) : Number.NaN;
-  return {
-    status: 'success',
-    groups,
-    creditBalance,
-    tierId,
-    ...(Number.isFinite(updatedAtMs) ? { fetchedAtMs: updatedAtMs } : {}),
-  };
-};
-
 const isCodexQuotaWithoutWindows = (quota: unknown): quota is CodexQuotaState => {
   return Boolean(
     quota &&
@@ -237,29 +192,6 @@ const isKiroQuotaWithoutDetails = (quota: unknown): quota is KiroQuotaState => {
     !(quota as KiroQuotaState).freeTrialQuota &&
     !(quota as KiroQuotaState).overageQuota
   );
-};
-
-type DefinedQuotaState = Exclude<QuotaState, undefined>;
-
-export const selectEffectiveQuota = <T extends DefinedQuotaState, U extends DefinedQuotaState>(
-  quota: T | undefined,
-  embeddedQuota: U | undefined
-): T | U | undefined => {
-  if (!quota) return embeddedQuota;
-  if (!embeddedQuota || quota.status !== 'success' || embeddedQuota.status !== 'success') {
-    return quota;
-  }
-  const quotaTime =
-    'observedAtMs' in quota && typeof quota.observedAtMs === 'number'
-      ? quota.observedAtMs
-      : 'fetchedAtMs' in quota && typeof quota.fetchedAtMs === 'number'
-        ? quota.fetchedAtMs
-        : 0;
-  const embeddedTime =
-    'fetchedAtMs' in embeddedQuota && typeof embeddedQuota.fetchedAtMs === 'number'
-      ? embeddedQuota.fetchedAtMs
-      : 0;
-  return embeddedTime > quotaTime ? embeddedQuota : quota;
 };
 
 const getKiroOverageEnabled = (quota: unknown): boolean | null => {

@@ -10,3 +10,4 @@ export * from './validators';
 export * from './builders';
 export * from './codexQuota';
 export * from './providerRequests';
+export * from './embedded';

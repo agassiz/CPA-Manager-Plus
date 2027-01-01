@@ -862,7 +862,11 @@ export const normalizeAuthFilesProblemTypeFilter = (
 
 export const getAuthFileProblemStatusCode = (file: AuthFileItem): number | null => {
   const statusCode = normalizeNumber(
-    file.errorStatus ?? file['error_status'] ?? file.statusCode ?? file['status_code']
+    file.errorStatus ??
+      file['error_status'] ??
+      file.statusCode ??
+      file['status_code'] ??
+      file['last_error_status']
   );
   if (statusCode === null) return null;
   return Math.trunc(statusCode);

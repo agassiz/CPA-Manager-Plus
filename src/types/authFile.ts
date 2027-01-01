@@ -81,6 +81,10 @@ export interface AuthFileItem {
   kiroProfileBadgeLabel?: string;
   codex_quota?: CodexUsagePayload;
   codex_quota_updated_at_ms?: number;
+  /** When this server process last fetched the Antigravity usage summary (RFC 3339). */
+  antigravity_quota_summary_fetched_at?: string;
+  /** Account problem the server recorded from an Antigravity usage summary request. */
+  antigravity_quota_error?: { status: number; message: string; observed_at: string };
   [key: string]: unknown;
 }
 

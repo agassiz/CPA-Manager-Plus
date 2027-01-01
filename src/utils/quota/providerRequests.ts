@@ -1,6 +1,5 @@
 import type { TFunction } from 'i18next';
 import type {
-  AntigravityModelsPayload,
   AntigravityQuotaGroup,
   AuthFileItem,
   ClaudeExtraUsage,
@@ -35,7 +34,6 @@ import { hasDevinQuotaObservation, readDevinQuotaResponse } from '@/services/api
 import { parseMetaQuotaPayload } from '@/services/api/metaQuota';
 import {
   ANTIGRAVITY_CODE_ASSIST_URLS,
-  ANTIGRAVITY_QUOTA_SUMMARY_PROJECT,
   ANTIGRAVITY_QUOTA_SUMMARY_URLS,
   ANTIGRAVITY_QUOTA_URLS,
   ANTIGRAVITY_REQUEST_HEADERS,
@@ -63,7 +61,6 @@ import {
   XAI_USER_URL,
 } from './constants';
 import {
-  buildAntigravityQuotaGroups,
   buildAntigravityQuotaSummaryGroups,
   buildGeminiCliQuotaBuckets,
   buildKimiQuotaRows,
@@ -162,11 +159,14 @@ export type AntigravityQuotaData = {
 };
 
 type AntigravityCodeAssistInfo = {
+  /** cloudaicompanionProject, the project the native client sends with its requests. */
+  projectId: string | null;
   creditBalance: number | null;
   tierId: string | null;
 };
 
 const EMPTY_ANTIGRAVITY_CODE_ASSIST_INFO: AntigravityCodeAssistInfo = {
+  projectId: null,
   creditBalance: null,
   tierId: null,
 };
@@ -237,21 +237,21 @@ export const fetchAntigravityQuota = async (
   }
 
   const projectId = await resolveAntigravityProjectId(file);
-  const requestBody = JSON.stringify({ project: projectId });
-  const codeAssistInfoPromise = fetchAntigravityCodeAssistInfo(authIndex);
-  // The usage summary carries the weekly and 5-hour limits the native client shows. The
-  // fetchAvailableModels refresh below still runs: the server clears model cooldowns from it,
-  // and its per-model groups are the fallback when the summary is unavailable.
-  const summaryGroupsPromise = fetchAntigravityQuotaSummaryGroups(
-    authIndex,
-    JSON.stringify({ project: ANTIGRAVITY_QUOTA_SUMMARY_PROJECT })
-  );
+  // Same project as the server's own requests: the one loadCodeAssist reports (it differs per
+  // plan), otherwise the one stored at login.
+  const { projectId: nativeProjectId, ...codeAssistInfo } =
+    await fetchAntigravityCodeAssistInfo(authIndex);
+  const requestBody = JSON.stringify({ project: nativeProjectId ?? projectId });
+  // Only the usage summary is displayed. fetchAvailableModels is still requested because the
+  // server clears model cooldowns from its response. It runs first: both requests update the
+  // credential state, and an account problem reported by the summary must be written last.
+  await refreshAntigravityModels(authIndex, requestBody);
+  const groups = await fetchAntigravityQuotaSummaryGroups(authIndex, requestBody, t);
 
-  let lastError = '';
-  let lastStatus: number | undefined;
-  let priorityStatus: number | undefined;
-  let hadSuccess = false;
+  return { groups, ...codeAssistInfo };
+};
 
+const refreshAntigravityModels = async (authIndex: string, requestBody: string): Promise<void> => {
   for (const url of ANTIGRAVITY_QUOTA_URLS) {
     try {
       const result = await apiCallApi.request({
@@ -261,7 +261,35 @@ export const fetchAntigravityQuota = async (
         header: { ...ANTIGRAVITY_REQUEST_HEADERS },
         data: requestBody,
       });
+      if (result.statusCode >= 200 && result.statusCode < 300) return;
+    } catch {
+      // Best effort: the displayed quota does not depend on this request.
+    }
+  }
+};
 
+/**
+ * Fetches the usage summary groups, throwing the most relevant upstream error when no
+ * endpoint returns any.
+ */
+const fetchAntigravityQuotaSummaryGroups = async (
+  authIndex: string,
+  requestBody: string,
+  t: TFunction
+): Promise<AntigravityQuotaGroup[]> => {
+  let lastError = '';
+  let lastStatus: number | undefined;
+  let priorityStatus: number | undefined;
+
+  for (const url of ANTIGRAVITY_QUOTA_SUMMARY_URLS) {
+    try {
+      const result = await apiCallApi.request({
+        authIndex,
+        method: 'POST',
+        url,
+        header: { ...ANTIGRAVITY_REQUEST_HEADERS },
+        data: requestBody,
+      });
       if (result.statusCode < 200 || result.statusCode >= 300) {
         lastError = getApiCallErrorMessage(result);
         lastStatus = result.statusCode;
@@ -270,26 +298,11 @@ export const fetchAntigravityQuota = async (
         }
         continue;
       }
-
-      hadSuccess = true;
-      const payload = parseAntigravityPayload(result.body ?? result.bodyText);
-      const models = payload?.models;
-      if (!models || typeof models !== 'object' || Array.isArray(models)) {
-        lastError = t('antigravity_quota.empty_models');
-        continue;
-      }
-
-      const groups = buildAntigravityQuotaGroups(models as AntigravityModelsPayload);
-      if (groups.length === 0) {
-        lastError = t('antigravity_quota.empty_models');
-        continue;
-      }
-
-      const summaryGroups = await summaryGroupsPromise;
-      return {
-        groups: summaryGroups.length > 0 ? summaryGroups : groups,
-        ...(await codeAssistInfoPromise),
-      };
+      const groups = buildAntigravityQuotaSummaryGroups(
+        parseAntigravityPayload(result.body ?? result.bodyText)
+      );
+      if (groups.length > 0) return groups;
+      lastError = t('antigravity_quota.empty_models');
     } catch (err: unknown) {
       lastError = err instanceof Error ? err.message : t('common.unknown_error');
       const status = getStatusFromError(err);
@@ -302,43 +315,16 @@ export const fetchAntigravityQuota = async (
     }
   }
 
-  const summaryGroups = await summaryGroupsPromise;
-  if (hadSuccess || summaryGroups.length > 0) {
-    return { groups: summaryGroups, ...(await codeAssistInfoPromise) };
-  }
-
   throw createStatusError(lastError || t('common.unknown_error'), priorityStatus ?? lastStatus, {
     upstream: true,
   });
 };
 
-/**
- * Fetches the usage summary groups. Failures yield no groups: the summary is display-only and
- * the per-model quota remains the fallback.
- */
-const fetchAntigravityQuotaSummaryGroups = async (
-  authIndex: string,
-  requestBody: string
-): Promise<AntigravityQuotaGroup[]> => {
-  for (const url of ANTIGRAVITY_QUOTA_SUMMARY_URLS) {
-    try {
-      const result = await apiCallApi.request({
-        authIndex,
-        method: 'POST',
-        url,
-        header: { ...ANTIGRAVITY_REQUEST_HEADERS },
-        data: requestBody,
-      });
-      if (result.statusCode < 200 || result.statusCode >= 300) continue;
-      const groups = buildAntigravityQuotaSummaryGroups(
-        parseAntigravityPayload(result.body ?? result.bodyText)
-      );
-      if (groups.length > 0) return groups;
-    } catch {
-      // Try the next endpoint; the per-model quota is the fallback.
-    }
-  }
-  return [];
+// cloudaicompanionProject is either the project id or an object carrying it.
+const resolveCodeAssistProjectId = (payload: unknown): string | null => {
+  const raw = (payload as { cloudaicompanionProject?: unknown } | null)?.cloudaicompanionProject;
+  const value = raw && typeof raw === 'object' ? (raw as { id?: unknown }).id : raw;
+  return normalizeStringValue(value);
 };
 
 const fetchAntigravityCodeAssistInfo = async (
@@ -373,10 +359,13 @@ const fetchAntigravityCodeAssistInfo = async (
 
       const payload = parseGeminiCliCodeAssistPayload(result.body ?? result.bodyText);
       const info: AntigravityCodeAssistInfo = {
+        projectId: resolveCodeAssistProjectId(payload),
         creditBalance: resolveAntigravityCreditBalance(payload),
         tierId: resolveGeminiCliTierId(payload),
       };
-      if (info.creditBalance !== null || info.tierId !== null) return info;
+      if (info.projectId !== null || info.creditBalance !== null || info.tierId !== null) {
+        return info;
+      }
     } catch {
       continue;
     }

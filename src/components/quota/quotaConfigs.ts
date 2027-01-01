@@ -41,6 +41,7 @@ import {
   formatQuotaResetTime,
   formatKimiResetHint,
   fetchAntigravityQuota,
+  buildEmbeddedAntigravityQuota,
   fetchClaudeQuota,
   fetchClineQuota,
   fetchCodexQuota,
@@ -131,6 +132,8 @@ export interface QuotaConfig<TState, TData> {
   cardIdleMessageKey?: string;
   filterFn: (file: AuthFileItem) => boolean;
   fetchQuota: (file: AuthFileItem, t: TFunction) => Promise<TData>;
+  /** Snapshot the server stored on the auth file. */
+  getEmbeddedQuota?: (file: AuthFileItem) => TState | undefined;
   resetQuota?: (file: AuthFileItem, t: TFunction) => Promise<TData>;
   canResetQuota?: (quota: TState) => boolean;
   storeSelector: (state: QuotaStore) => Record<string, TState>;
@@ -272,8 +275,7 @@ const renderAntigravityItems = (
     key: string,
     label: string,
     remainingFraction: number,
-    resetTime: string | undefined,
-    title?: string
+    resetTime: string | undefined
   ) => {
     const clamped = Math.max(0, Math.min(1, remainingFraction));
     const percent = Math.round(clamped * 100);
@@ -285,7 +287,7 @@ const renderAntigravityItems = (
       h(
         'div',
         { className: styleMap.quotaRowHeader },
-        h('span', { className: styleMap.quotaModel, title }, label),
+        h('span', { className: styleMap.quotaModel }, label),
         h(
           'div',
           { className: styleMap.quotaMeta },
@@ -301,32 +303,21 @@ const renderAntigravityItems = (
     );
   };
 
-  const nodes = groups.flatMap((group) => {
-    // Usage summary groups show each limit (weekly, 5-hour) like the native usage panel.
-    if (group.windows && group.windows.length > 0) {
-      return group.windows.map((window, index) => {
-        const windowLabel = getAntigravityWindowLabel(window, t);
-        const label = `${group.label} · ${windowLabel}`;
-        return renderRow(
-          `${group.id}:${window.id || index}`,
-          window.remainingFraction <= 0
-            ? t('antigravity_quota.window_exhausted', { label })
-            : label,
-          window.remainingFraction,
-          window.resetTime
-        );
-      });
-    }
-    return [
-      renderRow(
-        group.id,
-        group.label,
-        group.remainingFraction,
-        group.resetTime,
-        group.models.join(', ')
-      ),
-    ];
-  });
+  // One row per limit (weekly, 5-hour), like the native usage panel.
+  const nodes = groups.flatMap((group) =>
+    group.windows.map((window, index) => {
+      const windowLabel = getAntigravityWindowLabel(window, t);
+      const label = `${group.label} · ${windowLabel}`;
+      return renderRow(
+        `${group.id}:${window.id || index}`,
+        window.remainingFraction <= 0
+          ? t('antigravity_quota.window_exhausted', { label })
+          : label,
+        window.remainingFraction,
+        window.resetTime
+      );
+    })
+  );
 
   if (creditBalance !== null) {
     nodes.push(
@@ -653,6 +644,7 @@ export const ANTIGRAVITY_CONFIG: QuotaConfig<AntigravityQuotaState, AntigravityQ
   cardIdleMessageKey: 'quota_management.card_idle_hint',
   filterFn: (file) => isAntigravityFile(file) && !isDisabledAuthFile(file),
   fetchQuota: fetchAntigravityQuota,
+  getEmbeddedQuota: buildEmbeddedAntigravityQuota,
   storeSelector: (state) => state.antigravityQuota,
   storeSetter: 'setAntigravityQuota',
   buildLoadingState: () => ({ status: 'loading', groups: [] }),

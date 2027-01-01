@@ -15,6 +15,7 @@ import {
   getStatusFromError,
   isUpstreamStatusError,
   preserveQuotaSortMetadata,
+  selectEffectiveQuota,
 } from '@/utils/quota';
 import {
   CodexResetConfirmContent,
@@ -26,8 +27,9 @@ import type { QuotaStatusState } from './QuotaCard';
 import { useQuotaLoader } from './useQuotaLoader';
 import type { QuotaConfig, QuotaSortMode } from './quotaConfigs';
 import { useGridColumns } from './useGridColumns';
-import { IconRefreshCw } from '@/components/ui/icons';
+import { IconRefreshCw, IconTimer } from '@/components/ui/icons';
 import styles from '@/features/quota/QuotaPage.module.scss';
+import cardStyles from '@/features/authFiles/AuthFilesPage.module.scss';
 
 type QuotaUpdater<T> = T | ((prev: T) => T);
 
@@ -163,7 +165,19 @@ export function QuotaSection<TState extends QuotaStatusState, TData>({
   );
   const normalizedSearchQuery = searchQuery.trim().toLowerCase();
 
-  const { quota, loadQuota } = useQuotaLoader(config);
+  const { quota: cachedQuota, loadQuota } = useQuotaLoader(config);
+  // Same source as the auth files page: the newer of the browser cache and the server snapshot.
+  const quota = useMemo(() => {
+    const merged: Record<string, TState> = { ...cachedQuota };
+    filteredFiles.forEach((file) => {
+      const effective = selectEffectiveQuota(
+        cachedQuota[file.name],
+        config.getEmbeddedQuota?.(file)
+      );
+      if (effective) merged[file.name] = effective;
+    });
+    return merged;
+  }, [cachedQuota, config, filteredFiles]);
 
   const displayFiles = useMemo(() => {
     const matchesSearch = (file: AuthFileItem): boolean => {
@@ -292,7 +306,9 @@ export function QuotaSection<TState extends QuotaStatusState, TData>({
     const scope = effectiveViewMode === 'all' ? 'all' : 'page';
     const targets = effectiveViewMode === 'all' ? displayFiles : pageItems;
     if (targets.length === 0) return;
-    loadQuota(targets, scope, setLoading);
+    void loadQuota(targets, scope, setLoading).then(() => {
+      window.dispatchEvent(new Event('auth-files-refresh'));
+    });
   }, [loading, effectiveViewMode, displayFiles, pageItems, loadQuota, setLoading]);
 
   useEffect(() => {
@@ -322,7 +338,7 @@ export function QuotaSection<TState extends QuotaStatusState, TData>({
         ...prev,
         [file.name]: preserveQuotaSortMetadata(
           config.type,
-          prev[file.name],
+          prev[file.name] ?? quota[file.name],
           config.buildLoadingState()
         ),
       }));
@@ -337,6 +353,7 @@ export function QuotaSection<TState extends QuotaStatusState, TData>({
             config.buildSuccessState(data)
           ),
         }));
+        window.dispatchEvent(new Event('auth-files-refresh'));
         showNotification(t('auth_files.quota_refresh_success', { name: file.name }), 'success');
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : t('common.unknown_error');
@@ -350,6 +367,7 @@ export function QuotaSection<TState extends QuotaStatusState, TData>({
             config.buildErrorState(message, status, upstreamError)
           ),
         }));
+        window.dispatchEvent(new Event('auth-files-refresh'));
         showNotification(
           t('auth_files.quota_refresh_failed', { name: file.name, message }),
           'error'
@@ -500,15 +518,14 @@ export function QuotaSection<TState extends QuotaStatusState, TData>({
                     type="button"
                     variant="secondary"
                     size="sm"
-                    className={styles.quotaResetCreditButton}
+                    className={`${cardStyles.iconButton} ${cardStyles.quotaResetButton}`}
                     onClick={() => resetQuotaForFile(item)}
                     disabled={!canResetQuota}
                     loading={isResettingQuota}
                     title={t('codex_quota.reset_button')}
                     aria-label={t('codex_quota.reset_button')}
                   >
-                    {!isResettingQuota && <IconRefreshCw size={14} />}
-                    {t('codex_quota.reset_button')}
+                    {!isResettingQuota && <IconTimer className={cardStyles.actionIcon} size={16} />}
                   </Button>
                 ) : undefined;
 

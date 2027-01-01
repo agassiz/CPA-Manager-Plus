@@ -47,33 +47,6 @@ export interface GeminiCliCodeAssistPayload {
   paid_tier?: GeminiCliUserTier | null;
 }
 
-export interface AntigravityQuotaInfo {
-  displayName?: string;
-  quotaInfo?: {
-    remainingFraction?: number | string;
-    remaining_fraction?: number | string;
-    remaining?: number | string;
-    resetTime?: string;
-    reset_time?: string;
-  };
-  quota_info?: {
-    remainingFraction?: number | string;
-    remaining_fraction?: number | string;
-    remaining?: number | string;
-    resetTime?: string;
-    reset_time?: string;
-  };
-}
-
-export type AntigravityModelsPayload = Record<string, AntigravityQuotaInfo>;
-
-export interface AntigravityQuotaGroupDefinition {
-  id: string;
-  label: string;
-  identifiers: string[];
-  labelFromModel?: boolean;
-}
-
 export interface GeminiCliQuotaGroupDefinition {
   id: string;
   label: string;
@@ -258,7 +231,7 @@ export interface AntigravityQuotaGroup {
   remainingFraction: number;
   resetTime?: string;
   /** Limits of a usage summary group; absent for groups built from fetchAvailableModels. */
-  windows?: AntigravityQuotaWindow[];
+  windows: AntigravityQuotaWindow[];
 }
 
 export interface AntigravityQuotaState {

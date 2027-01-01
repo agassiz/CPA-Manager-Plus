@@ -90,7 +90,7 @@ const modelsBody = {
 const mockResponses = (summary: { statusCode: number; body: unknown }) => {
   requestMock.mockImplementation(async ({ url }: { url: string }) => {
     if (ANTIGRAVITY_CODE_ASSIST_URLS.includes(url)) {
-      return { statusCode: 200, body: { paidTier: { id: 'g1-pro-tier' } }, bodyText: '' };
+      return { statusCode: 200, body: { paidTier: { id: 'g1-pro-tier' }, cloudaicompanionProject: 'aicode-consumers' }, bodyText: '' };
     }
     if (ANTIGRAVITY_QUOTA_SUMMARY_URLS.includes(url)) {
       return { ...summary, bodyText: '' };
@@ -195,6 +195,9 @@ describe('antigravity quota refresh with the usage summary', () => {
     const urls = requestMock.mock.calls.map(([request]) => request.url);
     expect(urls).toContain(ANTIGRAVITY_QUOTA_SUMMARY_URLS[0]);
     expect(urls).toContain(ANTIGRAVITY_QUOTA_URLS[0]);
+    expect(urls.indexOf(ANTIGRAVITY_QUOTA_URLS[0])).toBeLessThan(
+      urls.indexOf(ANTIGRAVITY_QUOTA_SUMMARY_URLS[0])
+    );
     const summaryCall = requestMock.mock.calls.find(
       ([request]) => request.url === ANTIGRAVITY_QUOTA_SUMMARY_URLS[0]
     );
@@ -204,13 +207,26 @@ describe('antigravity quota refresh with the usage summary', () => {
     });
   });
 
-  it('falls back to the per-model groups when the summary is unavailable', async () => {
+  it('fails when the summary is unavailable', async () => {
     mockResponses({ statusCode: 404, body: { error: { code: 404 } } });
 
-    const quota = await fetchAntigravityQuota(file, t as never);
+    await expect(fetchAntigravityQuota(file, t as never)).rejects.toMatchObject({ status: 404 });
+  });
 
-    expect(quota.groups.length).toBeGreaterThan(0);
-    expect(quota.groups.every((group) => group.windows === undefined)).toBe(true);
+  it('uses the stored project when loadCodeAssist reports none', async () => {
+    requestMock.mockImplementation(async ({ url }: { url: string }) => {
+      if (ANTIGRAVITY_QUOTA_SUMMARY_URLS.includes(url)) {
+        return { statusCode: 200, body: proSummary, bodyText: '' };
+      }
+      return { statusCode: 200, body: {}, bodyText: '' };
+    });
+
+    await fetchAntigravityQuota(file, t as never);
+
+    const summaryCall = requestMock.mock.calls.find(
+      ([request]) => request.url === ANTIGRAVITY_QUOTA_SUMMARY_URLS[0]
+    );
+    expect(summaryCall?.[0].data).toBe(JSON.stringify({ project: 'secure-goal-3tg97' }));
   });
 
   it('shows the summary when fetchAvailableModels fails', async () => {

@@ -80,6 +80,25 @@ export function QuotaPage() {
 
   useHeaderRefresh(handleHeaderRefresh);
 
+  // Picks up the snapshots the server saved during a quota refresh, without a loading state.
+  const reloadSequenceRef = useRef(0);
+  useEffect(() => {
+    const reloadFiles = async () => {
+      const sequence = ++reloadSequenceRef.current;
+      try {
+        const data = await authFilesApi.list();
+        if (sequence !== reloadSequenceRef.current) return;
+        setFiles(data?.files || []);
+      } catch (err: unknown) {
+        if (sequence !== reloadSequenceRef.current) return;
+        setError(err instanceof Error ? err.message : t('notification.refresh_failed'));
+      }
+    };
+    const handleAuthFilesRefresh = () => void reloadFiles();
+    window.addEventListener('auth-files-refresh', handleAuthFilesRefresh);
+    return () => window.removeEventListener('auth-files-refresh', handleAuthFilesRefresh);
+  }, [t]);
+
   useEffect(() => {
     loadFiles();
     loadConfig();

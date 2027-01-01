@@ -2,14 +2,18 @@
  * Generic quota card component.
  */
 
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ReactElement, ReactNode } from 'react';
 import type { TFunction } from 'i18next';
 import type { AuthFileItem, ResolvedTheme, ThemeColors } from '@/types';
-import { TYPE_COLORS } from '@/utils/quota';
+import { TYPE_COLORS, resolveAntigravityFileTierBadge } from '@/utils/quota';
+import {
+  QuotaProgressBar,
+  type QuotaProgressBarProps,
+} from '@/features/authFiles/components/QuotaProgressBar';
 import { Button } from '@/components/ui/Button';
 import { IconRefreshCw } from '@/components/ui/icons';
-import styles from '@/features/quota/QuotaPage.module.scss';
+import styles from '@/features/authFiles/AuthFilesPage.module.scss';
 
 type QuotaStatus = 'idle' | 'loading' | 'success' | 'error';
 
@@ -20,39 +24,7 @@ export interface QuotaStatusState {
   upstreamError?: boolean;
 }
 
-export interface QuotaProgressBarProps {
-  percent: number | null;
-  highThreshold: number;
-  mediumThreshold: number;
-}
-
-export function QuotaProgressBar({
-  percent,
-  highThreshold,
-  mediumThreshold
-}: QuotaProgressBarProps) {
-  const clamp = (value: number, min: number, max: number) =>
-    Math.min(max, Math.max(min, value));
-  const normalized = percent === null ? null : clamp(percent, 0, 100);
-  const fillClass =
-    normalized === null
-      ? styles.quotaBarFillMedium
-      : normalized >= highThreshold
-        ? styles.quotaBarFillHigh
-        : normalized >= mediumThreshold
-          ? styles.quotaBarFillMedium
-          : styles.quotaBarFillLow;
-  const widthPercent = Math.round(normalized ?? 0);
-
-  return (
-    <div className={styles.quotaBar}>
-      <div
-        className={`${styles.quotaBarFill} ${fillClass}`}
-        style={{ width: `${widthPercent}%` }}
-      />
-    </div>
-  );
-}
+export type { QuotaProgressBarProps };
 
 export interface QuotaRenderHelpers {
   styles: typeof styles;
@@ -97,6 +69,16 @@ export function QuotaCard<TState extends QuotaStatusState>({
     resolvedTheme === 'dark' && typeColorSet.dark ? typeColorSet.dark : typeColorSet.light;
 
   const quotaStatus = quota?.status ?? 'idle';
+  // While a refresh runs, keep showing the last loaded quota (dimmed) so the card keeps its height.
+  const [lastSuccessQuota, setLastSuccessQuota] = useState<TState | undefined>(undefined);
+  if (quota?.status === 'success' && quota !== lastSuccessQuota) {
+    setLastSuccessQuota(quota);
+  }
+  const refreshingQuota = quotaStatus === 'loading' ? lastSuccessQuota : undefined;
+  const tierBadge =
+    defaultType === 'antigravity'
+      ? resolveAntigravityFileTierBadge(item, quota as { tierId?: string | null } | undefined)
+      : null;
   const quotaErrorMessage = resolveQuotaErrorMessage(
     t,
     quota?.errorStatus,
@@ -115,70 +97,99 @@ export function QuotaCard<TState extends QuotaStatusState>({
 
   return (
     <div className={`${styles.fileCard} ${cardClassName}`}>
-      <div className={styles.cardHeader}>
-        <span
-          className={styles.typeBadge}
-          style={{
-            backgroundColor: typeColor.bg,
-            color: typeColor.text,
-            ...(typeColor.border ? { border: typeColor.border } : {})
-          }}
-        >
-          {getTypeLabel(displayType)}
-        </span>
-        <span className={styles.fileName}>{item.name}</span>
-      </div>
-
-      <div className={styles.quotaSection}>
-        {quotaStatus === 'loading' ? (
-          <div className={styles.quotaMessage}>{t(`${i18nPrefix}.loading`)}</div>
-        ) : quotaStatus === 'idle' ? (
-          onRefresh ? (
-            <button
-              type="button"
-              className={`${styles.quotaMessage} ${styles.quotaMessageAction}`}
-              onClick={onRefresh}
-              disabled={!canRefresh}
-            >
-              {t(idleMessageKey)}
-            </button>
-          ) : (
-            <div className={styles.quotaMessage}>{t(idleMessageKey)}</div>
-          )
-        ) : quotaStatus === 'error' ? (
-          <div className={styles.quotaError}>
-            {t(`${i18nPrefix}.load_failed`, {
-              message: quotaErrorMessage
-            })}
+      <div className={styles.fileCardMain}>
+        <div className={styles.cardHeader}>
+          <div className={styles.cardHeaderContent}>
+            <div className={styles.cardBadgeRow}>
+              <span
+                className={styles.typeBadge}
+                style={{
+                  backgroundColor: typeColor.bg,
+                  color: typeColor.text,
+                  ...(typeColor.border ? { border: typeColor.border } : {}),
+                }}
+              >
+                {getTypeLabel(displayType)}
+              </span>
+              {tierBadge && (
+                <span className={`${styles.stateBadge} ${styles.antigravityTierBadge}`}>
+                  {tierBadge}
+                </span>
+              )}
+            </div>
+            <span className={styles.fileName} title={item.name}>
+              {item.name}
+            </span>
           </div>
-        ) : quota ? (
-          renderQuotaItems(quota, t, { styles, QuotaProgressBar })
-        ) : (
-          <div className={styles.quotaMessage}>{t(idleMessageKey)}</div>
+        </div>
+
+        <div className={styles.cardInsights}>
+          <div
+            className={
+              refreshingQuota
+                ? `${styles.quotaSection} ${styles.quotaSectionRefreshing}`
+                : styles.quotaSection
+            }
+            aria-busy={quotaStatus === 'loading'}
+          >
+            {refreshingQuota ? (
+              renderQuotaItems(refreshingQuota, t, { styles, QuotaProgressBar })
+            ) : quotaStatus === 'loading' ? (
+              <div className={styles.quotaMessage}>{t(`${i18nPrefix}.loading`)}</div>
+            ) : quotaStatus === 'idle' ? (
+              onRefresh ? (
+                <button
+                  type="button"
+                  className={`${styles.quotaMessage} ${styles.quotaMessageAction}`}
+                  onClick={onRefresh}
+                  disabled={!canRefresh}
+                >
+                  {t(idleMessageKey)}
+                </button>
+              ) : (
+                <div className={styles.quotaMessage}>{t(idleMessageKey)}</div>
+              )
+            ) : quotaStatus === 'error' ? (
+              <div className={styles.quotaError}>
+                {t(`${i18nPrefix}.load_failed`, {
+                  message: quotaErrorMessage,
+                })}
+              </div>
+            ) : quota ? (
+              renderQuotaItems(quota, t, { styles, QuotaProgressBar })
+            ) : (
+              <div className={styles.quotaMessage}>{t(idleMessageKey)}</div>
+            )}
+          </div>
+        </div>
+
+        {(resetQuotaAction || onRefresh) && (
+          <div className={styles.cardActions}>
+            <div className={styles.cardActionsMain}>
+              <div className={styles.cardUtilityActions}>
+                {onRefresh && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className={styles.iconButton}
+                    onClick={onRefresh}
+                    disabled={!canRefresh || quotaStatus === 'loading'}
+                    loading={quotaStatus === 'loading'}
+                    title={t('auth_files.quota_refresh_single')}
+                    aria-label={t('auth_files.quota_refresh_single')}
+                  >
+                    {quotaStatus !== 'loading' && (
+                      <IconRefreshCw className={styles.actionIcon} size={16} />
+                    )}
+                  </Button>
+                )}
+                {resetQuotaAction}
+              </div>
+            </div>
+          </div>
         )}
       </div>
-
-      {(resetQuotaAction || (onRefresh && quotaStatus !== 'idle')) && (
-        <div className={styles.quotaCardActions}>
-          {resetQuotaAction}
-          {onRefresh && quotaStatus !== 'idle' && (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className={styles.quotaRefreshButton}
-              onClick={onRefresh}
-              disabled={!canRefresh || quotaStatus === 'loading'}
-              loading={quotaStatus === 'loading'}
-              title={t('auth_files.quota_refresh_hint')}
-              aria-label={t('auth_files.quota_refresh_hint')}
-            >
-              {quotaStatus !== 'loading' && <IconRefreshCw size={14} />}
-              {t('auth_files.quota_refresh_single')}
-            </Button>
-          )}
-        </div>
-      )}
     </div>
   );
 }

@@ -114,21 +114,19 @@ describe('buildEmbeddedCodexQuota', () => {
 });
 
 describe('buildEmbeddedAntigravityQuota', () => {
-  it('使用服务端启动探测保存的额度分组与账号类型', () => {
+  it('使用服务端保存的用量摘要与账号类型,时间取摘要拉取时间', () => {
     const quota = buildEmbeddedAntigravityQuota({
       name: 'antigravity-a.json',
       type: 'antigravity',
       subscription_tier: 'free-tier',
       updated_at: '2026-11-20T13:42:08Z',
-      antigravity_quota_groups: [
+      antigravity_quota_summary_fetched_at: '2026-11-21T08:00:00Z',
+      antigravity_quota_summary: [
         {
-          id: 'claude-gpt',
-          label: 'Claude/GPT',
-          models: ['claude-sonnet-4-6'],
-          remainingFraction: 1,
-          resetTime: '2026-11-27T12:46:00Z',
+          id: 'gemini',
+          label: 'Gemini Models',
+          windows: [{ id: 'gemini-weekly', window: 'weekly', remainingFraction: 1 }],
         },
-        { id: 'broken', label: 'Broken' },
       ],
     });
 
@@ -136,10 +134,9 @@ describe('buildEmbeddedAntigravityQuota', () => {
       status: 'success',
       tierId: 'free-tier',
       creditBalance: null,
-      fetchedAtMs: Date.parse('2026-11-20T13:42:08Z'),
-      groups: [{ id: 'claude-gpt', label: 'Claude/GPT', remainingFraction: 1 }],
+      fetchedAtMs: Date.parse('2026-11-21T08:00:00Z'),
+      groups: [{ id: 'gemini', label: 'Gemini Models', remainingFraction: 1 }],
     });
-    expect(quota?.groups).toHaveLength(1);
   });
 
   it('只有积分时不会用空分组覆盖浏览器缓存', () => {
@@ -149,7 +146,7 @@ describe('buildEmbeddedAntigravityQuota', () => {
       credit_balance: 0,
       updated_at: '2026-11-20T13:42:08Z',
     });
-    const cached = { status: 'success' as const, groups: [{ id: 'g', label: 'G', models: [], remainingFraction: 0.5 }] };
+    const cached = { status: 'success' as const, groups: [{ id: 'g', label: 'G', models: [], remainingFraction: 0.5, windows: [] }] };
 
     expect(embedded?.fetchedAtMs).toBeUndefined();
     expect(selectEffectiveQuota(cached, embedded)).toBe(cached);
@@ -289,5 +286,34 @@ describe('preserveQuotaSortMetadata', () => {
     expect(
       preserveQuotaSortMetadata('codex', previous, { status: 'success', windows: [], planType: null })
     ).toEqual({ status: 'success', windows: [], planType: 'pro' });
+  });
+});
+
+describe('antigravity recorded account problem', () => {
+  const file = {
+    name: 'antigravity-d.json',
+    type: 'antigravity',
+    credit_balance: 0,
+    antigravity_quota_error: {
+      status: 403,
+      message: 'Verify your account to continue.',
+      observed_at: '2026-12-05T15:20:00Z',
+    },
+  };
+
+  it('shows the server record after a page reload', () => {
+    const embedded = buildEmbeddedAntigravityQuota(file);
+
+    expect(selectEffectiveQuota(undefined, embedded)).toMatchObject({
+      status: 'error',
+      errorStatus: 403,
+      error: '403 Verify your account to continue.',
+    });
+  });
+
+  it('keeps a successful refresh that is newer than the record', () => {
+    const newer = { status: 'success', fetchedAtMs: Date.parse('2026-12-05T16:00:00Z') };
+
+    expect(selectEffectiveQuota(newer, buildEmbeddedAntigravityQuota(file))).toBe(newer);
   });
 });
