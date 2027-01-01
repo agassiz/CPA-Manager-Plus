@@ -63,7 +63,7 @@ const executeStatusChange = async (
   disabled: boolean
 ): Promise<CodexInspectionExecutionOutcome> => {
   try {
-    await authFilesApi.setStatusWithFallback(item.fileName, disabled);
+    await authFilesApi.setStatus(item.fileName, disabled);
     return {
       action: disabled ? 'disable' : 'enable',
       fileName: item.fileName,

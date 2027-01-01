@@ -442,14 +442,14 @@ describe('executeCodexInspectionActions', () => {
     let activeStatusUpdates = 0;
     let maxStatusUpdates = 0;
 
-    vi.spyOn(authFilesApi, 'setStatusWithFallback').mockImplementation(async () => {
+    vi.spyOn(authFilesApi, 'setStatus').mockImplementation(async () => {
       activeStatusUpdates += 1;
       maxStatusUpdates = Math.max(maxStatusUpdates, activeStatusUpdates);
       await new Promise((resolve) => {
         setTimeout(resolve, 5);
       });
       activeStatusUpdates -= 1;
-      return {} as Awaited<ReturnType<typeof authFilesApi.setStatusWithFallback>>;
+      return {} as Awaited<ReturnType<typeof authFilesApi.setStatus>>;
     });
     vi.spyOn(authFilesApi, 'list').mockResolvedValue({ files: [] });
 

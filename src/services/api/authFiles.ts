@@ -10,7 +10,6 @@ import { parseTimestampMs } from '@/utils/timestamp';
 
 type StatusError = { status?: number };
 type AuthFileStatusResponse = { status: string; disabled: boolean };
-type AuthFilePatchPayload = { name: string; disabled?: boolean; [key: string]: unknown };
 type AuthFileEntry = AuthFilesResponse['files'][number];
 export type AuthFileFieldsPatch = {
   prefix?: string;
@@ -448,19 +447,8 @@ const OAUTH_MODEL_ALIAS_PATH = ['oauth', 'model-alias'];
 export const authFilesApi = {
   list: async () => dedupeAuthFilesResponse(await apiClient.get<AuthFilesResponse>('/credentials')),
 
-  patchFile: (payload: AuthFilePatchPayload) =>
-    apiClient.patch<AuthFileStatusResponse>('/credentials', payload),
-
   setStatus: (name: string, disabled: boolean) =>
     apiClient.patch<AuthFileStatusResponse>('/credentials/status', { name, disabled }),
-
-  setStatusWithFallback: async (name: string, disabled: boolean) => {
-    try {
-      return await authFilesApi.patchFile({ name, disabled });
-    } catch {
-      return authFilesApi.setStatus(name, disabled);
-    }
-  },
 
   patchFields: (name: string, fields: AuthFileFieldsPatch) =>
     apiClient.patch('/credentials/fields', { name, ...fields }),
